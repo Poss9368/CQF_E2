@@ -1,0 +1,41 @@
+\documentclass{article}
+\usepackage{graphicx}
+\usepackage{amsmath} 
+\usepackage{amssymb}   
+\usepackage{amsfonts}  
+\usepackage[margin=3cm]{geometry}
+
+\title{CQF Exam Two \\ Option Pricing}
+\author{Carlos Villarroel Cortes}
+\date{September 2025}
+\begin{document}
+\maketitle
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%% TASK1
+\section*{Introduction}
+The valuation of derivative securities is a central problem in quantitative finance. 
+In particular, the price of an option can be expressed under the risk–neutral measure $\mathbb{Q}$ as the discounted expectation of its payoff,
+\[
+V(S,t) = e^{-r(T-t)} \, \mathbb{E}^{\mathbb{Q}}[\text{Payoff}(S_T)].
+\]
+For plain vanilla European options, closed–form expressions are available via the Black–Scholes model. 
+However, for more complex payoffs or dynamics without analytical solutions, Monte Carlo simulation becomes an indispensable tool.
+
+The aim of this project is to implement Monte Carlo methods for the pricing of European and digital (cash-or-nothing) call options. 
+We consider three approaches for simulating the underlying asset price dynamics, modeled as a geometric Brownian motion (GBM):
+\begin{itemize}
+    \item The \textbf{closed–form solution}, which exploits the fact that the GBM with constant coefficients has an exact lognormal distribution for $S_T$.
+    \item The \textbf{Euler–Maruyama scheme}, a first–order discretization method widely used for approximating stochastic differential equations.
+    \item The \textbf{Milstein scheme}, which improves upon Euler by including an additional correction term derived from Itô’s lemma, leading to higher order accuracy.
+\end{itemize}
+
+Although for the GBM the closed–form solution is available, comparing it with Euler and Milstein serves two purposes: first, it allows us to validate the numerical schemes against an exact benchmark; and second, it provides insight into their convergence properties, which are crucial when dealing with models or payoffs where closed–form solutions do not exist.
+
+The report is structured as follows. Section~\ref{sec:results} presents the numerical experiments, including convergence with respect to the number of simulations, discretization step size, and sensitivity to model parameters. Section~\ref{sec:observations} discusses observations and practical issues encountered. Finally, Section~\ref{sec:conclusion} summarizes the findings and highlights the strengths and limitations of each approach.
+
+\section*{Results}
+\section*{Introduction}
+\section*{Discussion and Conclusion}
+\end{document}
