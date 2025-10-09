@@ -1,9 +1,26 @@
 \documentclass{article}
+
 \usepackage{graphicx}
-\usepackage{amsmath} 
-\usepackage{amssymb}   
-\usepackage{amsfonts}  
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsfonts}
 \usepackage[margin=3cm]{geometry}
+\usepackage{color}
+
+\definecolor{pink}{rgb}{0.7,0.05,0.5}
+\definecolor{red}{rgb}{1,0,0}
+\definecolor{blue}{rgb}{0,0,0.6}
+\definecolor{green}{rgb}{0,1,0}
+\definecolor{yellow}{rgb}{1,1,0}
+\definecolor{orange}{rgb}{1,0.5,0}
+\definecolor{white}{rgb}{1,1,1}
+
+\newcommand{\red}{\color{red}}
+\newcommand{\pink}{\color{pink}}
+\newcommand{\wh}{\color{white}}
+\newcommand{\na}{\color{orange}}
+\newcommand{\blue}{\color{blue}}
+\newcommand{\green}{\color{green}}
 
 \title{CQF Exam Two \\ Option Pricing}
 \author{Carlos Villarroel Cortes}
@@ -11,31 +28,314 @@
 \begin{document}
 \maketitle
 
-
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%%%%%%%%%%%%%%% TASK1
-\section*{Introduction}
-The valuation of derivative securities is a central problem in quantitative finance. 
-In particular, the price of an option can be expressed under the risk–neutral measure $\mathbb{Q}$ as the discounted expectation of its payoff,
-\[
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%% Introduction %%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Introduction}\label{sec:intro}
+The valuation of derivative securities is a central problem in quantitative finance.
+In particular, under the risk–neutral measure $\mathbb{Q}$, the price of an option can be expressed as the discounted expectation of its payoff,
+\begin{equation}
 V(S,t) = e^{-r(T-t)} \, \mathbb{E}^{\mathbb{Q}}[\text{Payoff}(S_T)].
-\]
-For plain vanilla European options, closed–form expressions are available via the Black–Scholes model. 
-However, for more complex payoffs or dynamics without analytical solutions, Monte Carlo simulation becomes an indispensable tool.
+\end{equation}
 
-The aim of this project is to implement Monte Carlo methods for the pricing of European and digital (cash-or-nothing) call options. 
+For plain vanilla European and binary/digital (cash-or-nothing) options, an analytical solution is available through the Black–Scholes framework~\cite{black1973pricing}.
+This closed-form formula is not only useful for direct pricing but also serves as an exact benchmark against which numerical methods can be validated.
+For more complex payoffs or models lacking closed-form solutions, numerical methods such as Monte Carlo simulation become indispensable.
+
+The aim of this project is to implement Monte Carlo methods for the pricing of European and binary/digital call options.
 We consider three approaches for simulating the underlying asset price dynamics, modeled as a geometric Brownian motion (GBM):
 \begin{itemize}
-    \item The \textbf{closed–form solution}, which exploits the fact that the GBM with constant coefficients has an exact lognormal distribution for $S_T$.
+    \item The \textbf{closed–form process}, which exploits the fact that the GBM with constant coefficients has an exact lognormal distribution for $S_T$.
     \item The \textbf{Euler–Maruyama scheme}, a first–order discretization method widely used for approximating stochastic differential equations.
-    \item The \textbf{Milstein scheme}, which improves upon Euler by including an additional correction term derived from Itô’s lemma, leading to higher order accuracy.
+    \item The \textbf{Milstein scheme}, which improves upon Euler by including an additional correction term derived from It\^o’s lemma, leading to higher-order accuracy.
 \end{itemize}
 
-Although for the GBM the closed–form solution is available, comparing it with Euler and Milstein serves two purposes: first, it allows us to validate the numerical schemes against an exact benchmark; and second, it provides insight into their convergence properties, which are crucial when dealing with models or payoffs where closed–form solutions do not exist.
+In addition, the analytical Black–Scholes formula is used as an exact benchmark, providing a reference for quantifying the errors of the Monte Carlo approaches.
+The error analysis is conducted in two stages.
+First, we assess how accurately the Euler and Milstein schemes reproduce the stochastic dynamics of the underlying by comparing the simulated paths against the exact closed–form process. This allows us to quantify how the discretization error decays as the time step $\Delta t$ decreases and to contrast the convergence behavior of both schemes.
+Second, we examine how these differences in path accuracy translate into option pricing errors, analyzing how the precision of the Monte Carlo estimators varies with the time discretization and the number of simulated paths, relative to the analytical Black–Scholes benchmark.
 
-The report is structured as follows. Section~\ref{sec:results} presents the numerical experiments, including convergence with respect to the number of simulations, discretization step size, and sensitivity to model parameters. Section~\ref{sec:observations} discusses observations and practical issues encountered. Finally, Section~\ref{sec:conclusion} summarizes the findings and highlights the strengths and limitations of each approach.
+The remainder of the report is organized as follows.
+Sec.~\ref{sec:methodology} describes the underlying model, the simulation schemes, and the Monte Carlo estimator.
+Sec.~\ref{sec:results} presents the numerical results, including path generation errors and option pricing accuracy.
+Finally, Sec.~\ref{sec:discussion} and Sec.~\ref{sec:conclusion} discuss the findings and conclude the report.
 
-\section*{Results}
-\section*{Introduction}
-\section*{Discussion and Conclusion}
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%% Methodology %%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Methodology}
+\label{sec:methodology}
+\paragraph{Underlying model.}
+The dynamics of the underlying asset under the risk–neutral measure are given by a geometric Brownian motion (GBM),
+\begin{equation}
+dS_t = r\,S_t\,dt + \sigma\,S_t\,dW_t,\qquad S_0>0,
+\end{equation}
+with constant risk–free rate $r$ and volatility $\sigma$. Its exact solution is
+\begin{equation}
+S_T = S_0 \exp\!\Big[\big(r-\tfrac12\sigma^2\big)T + \sigma \sqrt{T}\,Z\Big],
+\quad Z\sim \mathcal{N}(0,1).
+\end{equation}
+In the Monte Carlo framework, we generate $N$ independent realizations of this terminal value, denoted
+\begin{equation}
+S_T^{(i)} = S_0 \exp\!\Big[\big(r-\tfrac12\sigma^2\big)T + \sigma \sqrt{T}\,Z^{(i)}\Big],
+\qquad i=1,\dots,N,
+\end{equation}
+where each $Z^{(i)}$ is an independent draw from a standard normal distribution.
+
+\subsection{Analytical pricing (Black--Scholes)}
+For plain-vanilla European and binary calls, the Black--Scholes formulas provide closed-form prices~\cite{wilmott2007paul}.
+Let $d_1 = \dfrac{\ln(S_0/K) + (r + \tfrac12\sigma^2)T}{\sigma\sqrt{T}}$ and $d_2 = d_1 - \sigma\sqrt{T}$, and denote by $\Phi(\cdot)$ the standard normal CDF. Then:
+\begin{align}
+\text{European call:}\quad
+& C_{\mathrm{BS}} = S_0\,\Phi(d_1) - K\,e^{-rT}\,\Phi(d_2), \\
+\text{Binary call (cash-or-nothing):}\quad
+& D_{\mathrm{BS}} = \text{cash}\times e^{-rT}\,\Phi(d_2).
+\end{align}\noindent
+Throughout, we take unit notional for the binary payoff, i.e., $\text{cash}=1$, so that $D_{\mathrm{BS}} = e^{-rT}\,\Phi(d_2)$.
+These analytical values are used as an \emph{exact benchmark} to quantify the errors of the Monte Carlo (MC) estimators.
+
+
+\subsection{Simulation schemes for $S_t$}
+We consider three ways to simulate the GBM within the Monte Carlo framework~\cite{robert_monte_2004}.
+
+\paragraph{(i) Closed-form process (exact stepping).}
+The terminal value can be sampled directly in a single step:
+\begin{equation}
+S_T^{(i)} = S_0 \exp\!\Big[\big(r-\tfrac12\sigma^2\big)T + \sigma \sqrt{T}\,Z^{(i)}\Big].
+\end{equation}
+\emph{Note:} No intermediate steps are required when the payoff depends only on $S_T$.
+For comparability with discretized schemes, or for path-dependent payoffs, one may also simulate in $n$ steps of size $\Delta t=T/n$ using the exact per-step increment,
+\begin{equation}
+S_{t_{k+1}}^{(i)} = S_{t_k}^{(i)}\,\exp\!\Big[\big(r-\tfrac12\sigma^2\big)\Delta t + \sigma \sqrt{\Delta t}\,Z_k^{(i)}\Big],\quad k=0,\dots,n-1.
+\end{equation}
+
+\paragraph{(ii) Euler--Maruyama (first-order discretization).}
+With step size $\Delta t=T/n$ and $Z_k^{(i)}\sim\mathcal{N}(0,1)$ i.i.d.,
+\begin{equation}
+S_{t_{k+1}}^{(i)} = S_{t_k}^{(i)}\Big(1 + r\,\Delta t + \sigma \sqrt{\Delta t}\,Z_k^{(i)}\Big),\quad k=0,\dots,n-1.
+\end{equation}
+This linear update is simple and widely used. It may produce negative values for $S_{t_{k+1}}^{(i)}$ if $\Delta t$ is too large (we do not enforce positivity to keep comparability with the other schemes).
+
+\paragraph{(iii) Milstein (It\^o correction).}
+Milstein augments the Euler update with a correction term derived from It\^o’s lemma. Using the \emph{same} $Z_k^{(i)}$ in both terms:
+\begin{equation}
+S_{t_{k+1}}^{(i)} = S_{t_k}^{(i)}\Big(1 + r\,\Delta t + \sigma \sqrt{\Delta t}\,Z_k^{(i)}
++ \tfrac12 \sigma^2 \big((Z_k^{(i)})^2 - 1\big)\Delta t\Big),\quad k=0,\dots,n-1.
+\end{equation}
+This modification reduces the time-discretization bias at the path level relative to Euler for a given $\Delta t$.
+
+\subsection{Monte Carlo estimator, variance reduction, and error metrics}
+
+Given a payoff $g(S_T)$, the Monte Carlo (MC) price estimator with $N$ simulated paths is
+\begin{equation}
+\widehat{V}_N = e^{-rT}\,\frac{1}{N}\sum_{i=1}^N g\!\left(S_T^{(i)}\right).
+\end{equation}
+Its standard error (SE) is reported as $\widehat{\mathrm{SE}}=\hat{s}/\sqrt{N}$, 
+where $\hat{s}$ is the sample standard deviation of the discounted payoffs $e^{-rT}g(S_T^{(i)})$. 
+A $95\%$ confidence interval is $\widehat{V}_N \pm 1.96\,\widehat{\mathrm{SE}}$.
+Where specified, we employ \emph{antithetic variates}: for each $Z^{(i)}$ we also use $-Z^{(i)}$, reducing variance without bias \cite{Glasserman2004}.
+
+\paragraph{Error notions and metrics.}
+We distinguish between \emph{strong} (pathwise) and \emph{weak} (in expectation) errors \cite{KloedenPlaten1999}.
+Strong error assesses path accuracy, e.g.\ $\mathbb{E}[\,|S_T^{\Delta t}-S_T|\,]$, 
+while weak error measures the bias of functionals such as option prices, i.e.\ $|\mathbb{E}[g(S_T^{\Delta t})]-\mathbb{E}[g(S_T)]|$.
+In our experiments we:
+\begin{enumerate}
+    \item \textbf{Quantify statistical (sampling) error} via $\widehat{\mathrm{SE}}$, which decays as $\mathcal{O}(N^{-1/2})$ by the central limit theorem \cite{Glasserman2004}.
+    \item \textbf{Quantify time-discretization bias} by the absolute pricing error 
+    $E_{\mathrm{abs}}(n)=|\,\widehat{V}_N(n) - V_{\mathrm{BS}}\,|$ at fixed $N$, 
+    and by pathwise deviations when comparing against the exact (closed-form) process using common random numbers \cite{KloedenPlaten1999}.
+\end{enumerate}
+
+\paragraph{Theoretical expectations (for GBM).}
+For geometric Brownian motion, Euler--Maruyama and Milstein share \emph{weak order} $1$ (pricing bias $\propto \Delta t$), 
+whereas their \emph{strong orders} differ: Euler is $1/2$ and Milstein is $1$ \cite{KloedenPlaten1999}. 
+Consequently, both methods should display approximately linear decay in log--log plots of pricing error vs.\ $n$, 
+while Milstein exhibits faster decay in pathwise error for the same time step \cite{KloedenPlaten1999}.
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%% Results %%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\newpage
+\section{Results}\label{sec:results}
+We begin by illustrating the simulated sample paths of the underlying asset under the three Monte Carlo schemes with identical random seeds for comparability.
+Fig.~\ref{fig:paths} shows $100$ simulated trajectories for each method, using the test parameters
+$S_0=100$, $K=100$, $T=1.0$, $r=0.05$, $\sigma=0.20$ and $n=252$ time steps (daily).
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.9\linewidth]{code/output/simulated_paths.png}
+    \caption{Simulated sample paths of the underlying asset under the three Monte Carlo schemes: closed-form (left), Euler--Maruyama (center), and Milstein (right). Each panel displays $100$ simulated trajectories over $T=1$ year. Parameters: $S_0=100$, $K=100$, $T=1.0$, $r=0.05$, $\sigma=0.20$, $n=252$.}\label{fig:paths}
+\end{figure}
+
+For the closed-form process, a single time step already yields the correct distribution of $S_T$.
+Multiple steps are introduced here only to ensure a consistent comparison with Euler--Maruyama and Milstein, which require discretization by construction.
+
+
+\subsection{Path generation error analysis}\label{sec:path_generation}
+At first glance, the trajectories generated by the three methods appear visually similar, as expected given the relatively small volatility and time horizon.
+However, subtle differences not visible in the paths translate into measurable deviations in the terminal asset price $S_T$, which in turn affect option pricing accuracy. To quantify these differences, we compute the absolute error of each scheme in reproducing the exact GBM dynamics.
+For each simulated path $i$, the strong (pathwise) error is defined as
+\begin{equation}
+\varepsilon_i = \big|\,S_T^{(i)} - S_{T,\mathrm{exact}}^{(i)}\,\big|,
+\end{equation}
+where $S_{T,\mathrm{exact}}^{(i)}$ is obtained from the closed-form GBM solution using the same Brownian increments.
+The average absolute error over all simulated paths is then
+\begin{equation}
+E_{\mathrm{abs}} = \frac{1}{N}\sum_{i=1}^N \varepsilon_i.
+\end{equation}
+
+\begin{figure}[!h]
+    \centering
+    \includegraphics[width=0.8\linewidth]{code/output/path_errors.png}
+    \caption{Absolute error in the terminal asset price $S_T$ as a function of the number of time steps,
+    comparing Euler and Milstein against the exact closed-form scheme.
+    Results are averaged over $2{,}500$ simulated paths.}\label{fig:path_errors}
+\end{figure}
+
+Fig.~\ref{fig:path_errors} shows the log-log convergence of the average absolute error as the number of time steps $n$ increases.
+The error for the Euler--Maruyama scheme decays proportionally to $\mathcal{O}(n^{-0.5})$, consistent with its strong order of convergence $1/2$,
+while the Milstein scheme shows a faster decay of approximately $\mathcal{O}(n^{-1})$, corresponding to strong order $1$.
+This confirms the theoretical improvement obtained by including the It\^o correction term in Milstein’s discretization.
+
+\newpage
+\subsection{Option pricing results}
+Table~\ref{tab:european} and Table~\ref{tab:binary} report the option prices obtained with
+$N=100{,}000$ simulated paths, using one time step for the closed-form scheme and $252$ steps (daily) for Euler and Milstein.
+The Black--Scholes analytical price is included as an exact benchmark.
+While all Monte Carlo methods produce estimates close to the benchmark, small differences are observed that highlight the impact of discretization and sampling error.
+
+\begin{table}[!ht]
+\centering
+\caption{European call option pricing with $N=100{,}000$ paths.}\label{tab:european}
+\begin{tabular}{lcccc}
+\hline
+Method & Price & Abs. Error vs BS & Std. Error & 95\% CI \\
+\hline
+Black--Scholes & 10.4506 & - & - & - \\
+MC Close Form  & 10.4160 & 0.0346 & 0.0464 & (10.33, 10.51) \\
+MC Euler       & 10.4249 & 0.0257 & 0.0463 & (10.33, 10.52) \\
+MC Milstein    & 10.4240 & 0.0266 & 0.0463 & (10.33, 10.51) \\
+\hline
+\end{tabular}
+\end{table}
+
+\begin{table}[!ht]
+\centering
+\caption{Binary (cash-or-nothing) call option pricing with $N=100{,}000$ paths.}
+\label{tab:binary}
+\begin{tabular}{lcccc}
+\hline
+Method & Price & Abs. Error vs BS & Std. Error & 95\% CI \\
+\hline
+Black--Scholes & 0.5323 & - & - & - \\
+MC Close Form  & 0.5337 & 0.0014 & 0.0015 & (0.531, 0.537) \\
+MC Euler       & 0.5325 & 0.0002 & 0.0015 & (0.530, 0.535) \\
+MC Milstein    & 0.5322 & 0.0001 & 0.0015 & (0.529, 0.535) \\
+\hline
+\end{tabular}
+\end{table}
+
+To further disentangle the contribution of sampling and discretization errors, the next sections analyze their convergence properties independently with respect to the number of simulated paths $N$ and the number of time steps $n$.
+\subsection{Convergence of statistical error with number of paths}
+
+We first analyze the statistical error arising from the Monte Carlo estimation of option prices.
+Recall that the standard error of the estimator scales as $\widehat{\mathrm{SE}} = \hat{s}/\sqrt{N}$, where $\hat{s}$ is the sample standard deviation of the discounted payoffs $e^{-rT}g(S_T^{(i)})$.
+According to the Central Limit Theorem, the uncertainty of Monte Carlo estimators decreases at the asymptotic rate $\mathcal{O}(N^{-1/2})$. Fig.~\ref{fig:stderr_convergence} shows the evolution of the standard error as a function of the number of simulated paths $N$, using the closed-form process.
+The same behavior is expected for Euler and Milstein, since the sampling variability is independent of the discretization scheme.
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.8\linewidth]{code/output/stderr_convergence_closeForm.png}
+    \caption{Convergence of the standard error as the number of Monte Carlo paths $N$ increases.
+    Results are shown for both the European (left) and binary (right) call options, using the closed-form scheme.
+    Dashed lines indicate the theoretical $\mathcal{O}(N^{-1/2})$ decay.}
+    \label{fig:stderr_convergence}
+\end{figure}
+
+As expected, the standard error decreases at the rate $N^{-1/2}$, which appears as an approximately straight line with slope $-1/2$ in the log-log plots.
+The standard error is consistently higher for the European call than for the binary option, reflecting the larger variance of the payoff distribution.
+While the binary payoff is bounded between 0 and 1, the European call payoff $(S_T - K)^+$ is unbounded, leading to greater dispersion and, consequently, higher sampling variability.
+Nevertheless, in both cases the error can be reduced to arbitrarily small levels by increasing the number of simulated paths, at the cost of higher computational effort.
+
+\subsection{Convergence of discretization error with number of time steps}
+
+We now analyze the discretization error introduced by the time-stepping schemes.
+For both Euler--Maruyama and Milstein, the absolute pricing error is computed as
+\[
+E_{\mathrm{abs}}(n) = \big|\,\widehat{V}_N(n) - V_{\mathrm{BS}}\,\big|,
+\]
+where $\widehat{V}_N(n)$ denotes the Monte Carlo estimate obtained using $n$ time steps per path, and $V_{\mathrm{BS}}$ is the analytical Black--Scholes benchmark.
+The number of simulated paths $N$ is kept large enough to ensure that sampling noise is negligible compared with the discretization bias.
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.9\linewidth]{code/output/abs_error_time_discretization_european_call.png}
+    \caption{Absolute pricing error of the European call option as a function of the number of time steps $n$.
+    Left: Euler--Maruyama. Right: Milstein.
+    Dashed lines indicate the reference $\mathcal{O}(n^{-1})$ slope.}
+    \label{fig:abs_error_european}
+\end{figure}
+
+\begin{figure}[!ht]
+    \centering
+    \includegraphics[width=0.9\linewidth]{code/output/abs_error_time_discretization_binary_call.png}
+    \caption{Absolute pricing error of the binary call option as a function of the number of time steps $n$.
+    Left: Euler--Maruyama. Right: Milstein.
+    Dashed lines indicate the reference $\mathcal{O}(n^{-1})$ slope.}
+    \label{fig:abs_error_binary}
+\end{figure}
+
+Both schemes exhibit the expected weak-order convergence with respect to the time step $\Delta t = T/n$, showing an approximately linear decay (slope $\approx -1$) in log--log scale. 
+For the European call (smooth payoff), Euler--Maruyama and Milstein yield errors of comparable magnitude across $n$, as anticipated from their shared weak order~1. 
+For the binary (cash-or-nothing) call, whose payoff is discontinuous at the strike, Milstein achieves consistently smaller errors—reflecting its higher pathwise (strong) accuracy—while the overall trend still follows $\mathcal{O}(n^{-1})$.
+
+At very small time steps, deviations from the ideal monotonic decay can be observed.
+These deviations are attributed to the residual sampling noise, which becomes comparable to the discretization error once the bias is sufficiently reduced.
+Achieving a cleaner asymptotic regime would require increasing the number of simulated paths, at the cost of significantly higher computational effort.
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%% Discussion %%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Discussion}\label{sec:discussion}
+The numerical experiments confirm the theoretical convergence properties of the Euler--Maruyama and Milstein schemes, both in terms of path generation and option pricing accuracy. 
+At the path level, the strong error analysis shows the expected decay rates of $\mathcal{O}(n^{-0.5})$ for Euler and $\mathcal{O}(n^{-1})$ for Milstein, validating the higher order of strong convergence achieved by including the It\^o correction term. 
+When used within a Monte Carlo pricing framework, both schemes yield option values that converge weakly with order one, consistent with the theory for smooth payoffs under geometric Brownian motion dynamics.
+
+For the European call, whose payoff $(S_T - K)^+$ is continuous in the terminal asset price, both methods exhibit comparable absolute errors across all time-step refinements.
+In contrast, for the binary (cash-or-nothing) call, where the payoff is discontinuous at the strike, the Milstein scheme consistently achieves smaller pricing errors.
+This behavior illustrates how the improved pathwise accuracy of Milstein becomes more relevant for discontinuous or path-dependent payoffs, even though both methods share the same weak order of convergence.
+
+The separation between sampling and discretization errors provides additional insight into the computational trade-offs of Monte Carlo pricing.
+Increasing the number of simulated paths $N$ reduces the statistical error at the rate $\mathcal{O}(N^{-1/2})$, while refining the time grid (increasing $n$) decreases the discretization bias approximately as $\mathcal{O}(n^{-1})$.
+However, both sources of error are ultimately constrained by computational cost.
+In practical implementations, the optimal balance depends on the required pricing precision and the nature of the derivative payoff.
+
+Finally, it is worth noting that all results were obtained under the geometric Brownian motion model with constant parameters.
+In models with stochastic volatility, local volatility, or more complex dynamics, discretization accuracy becomes even more critical, and higher-order schemes like Milstein or predictor–corrector variants may provide a larger benefit.
+Likewise, path-dependent contracts such as barrier or Asian options would amplify the impact of the time-stepping error, making this type of analysis directly applicable to real-world valuation tasks.
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%% Conclusion %%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Conclusion}\label{sec:conclusion}
+The objective of this project was to assess the accuracy of Monte Carlo methods for option pricing using different discretization schemes under geometric Brownian motion dynamics.
+The study demonstrates that the implemented approaches reproduce the expected theoretical behavior: Euler--Maruyama converges with strong order $1/2$ and weak order $1$, while Milstein improves the strong order to $1$ without increasing the weak order. 
+Monte Carlo statistical errors were observed to decay as $\mathcal{O}(N^{-1/2})$, in line with the central limit theorem.
+
+In practice, both schemes produce highly accurate option prices when sufficient time and path resolution are used.
+For smooth payoffs such as the European call, the simplicity of Euler makes it a competitive choice.
+For discontinuous payoffs such as the binary call, Milstein’s higher pathwise accuracy leads to smaller pricing errors, making it the preferable method despite its slightly greater computational complexity.
+
+Overall, the results highlight the intrinsic balance between model fidelity, numerical precision, and computational cost in Monte Carlo option pricing.
+A clear understanding of these trade-offs is essential when extending the methodology to more complex stochastic models or path-dependent derivatives.
+
+
+
+\bibliographystyle{plain}
+\bibliography{references}
 \end{document}

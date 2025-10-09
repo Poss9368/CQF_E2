@@ -5,7 +5,7 @@ from math import exp, sqrt, log
 from scipy.stats import norm
 
 # -----------------------
-# Payoffs
+# Payoffs definitions
 # -----------------------
 def payoff_european_call(ST: np.ndarray, K: float) -> np.ndarray:
     return np.maximum(ST - K, 0.0)
@@ -14,7 +14,7 @@ def payoff_binary_call_cash_or_nothing(ST: np.ndarray, K: float, cash: float = 1
     return (ST > K).astype(float) * cash
 
 # -----------------------
-# Black-Scholes Solution
+# Black-Scholes Solution (exact reference)
 # -----------------------
 def bs_call_price(S0: float, K: float, T: float, r: float, sigma: float) -> float:
     if T <= 0 or sigma <= 0:
@@ -32,9 +32,8 @@ def bs_digital_call_cash_or_nothing(S0: float, K: float, T: float, r: float, sig
 # -----------------------
 # Simulations of GBM with different methods
 # -----------------------
-RNG = np.random.default_rng
-MethodType = Literal["closeForm", "euler", "milstein"]
-
+RNG = np.random.default_rng # random number generator factory
+MethodType = Literal["closeForm", "euler", "milstein"] # allowed simulation methods
 def _draw_normals(n: int, antithetic: bool, rng: np.random.Generator) -> np.ndarray:
     """
     Generate n (or 2n if antithetic) standard normal random variables
@@ -141,6 +140,7 @@ def simulate_ST_milstein(
             corr = 0.5 * sigma**2 * (Z**2 - 1.0) * dt
             ST = ST * (1.0 + r * dt + sigma * np.sqrt(dt) * Z + corr)
         return ST, np.array([])
+
 # -----------------------
 # Pricers Monte Carlo
 # -----------------------
@@ -158,12 +158,12 @@ def _discounted_stats(payoffs: np.ndarray, r: float, T: float) -> MCResult:
     """
     Compute discounted price statistics from payoffs.
     """
-    disc = exp(-r * T)
-    y = disc * payoffs
-    mean = float(np.mean(y))
-    std = float(np.std(y, ddof=1))
-    n = len(y)
-    stderr = std / sqrt(n) if n > 1 else 0.0
+    disc = exp(-r * T) # discount factor
+    y = disc * payoffs # discounted payoffs 
+    mean = float(np.mean(y)) # mean price 
+    std = float(np.std(y, ddof=1)) # sample standard deviation 
+    n = len(y) # number of paths 
+    stderr = std / sqrt(n) if n > 1 else 0.0 # standard error
     return MCResult(
         price=mean,
         stderr=stderr,
@@ -185,6 +185,7 @@ def _simulate_ST(method: MethodType, **kwargs) -> np.ndarray:
         S, _ = simulate_ST_milstein(**kwargs)
         return S
     else:
+        # should not happen due to type checking with Literal in MethodType 
         raise ValueError("method must be 'closeForm', 'euler', or 'milstein'")
 
 def price_european_call_mc(
@@ -219,7 +220,10 @@ def price_binary_call_mc(
 if __name__ == "__main__":
     """
     Simple tests and comparisons
+    1) Compare MC prices with Black-Scholes reference
+    2) Compare different simulation methods
     """
+    # parameters
     S0, K, T, r, sigma = 100, 100, 1.0, 0.05, 0.20
     # black-scholes (reference)
     bs_call = bs_call_price(S0, K, T, r, sigma)
